@@ -259,6 +259,7 @@ const dName=d=>`${MONTHS[+d.slice(5,7)-1]} ${+d.slice(8)}`;
 const shiftM=(ym,n)=>iso(new Date(+ym.slice(0,4),+ym.slice(5)-1+n,1)).slice(0,7);
 const instN=i=>`${INST[i].n} - ${INST[i].t}`;
 const cls=s=>s.inst+'-'+s.grade;
+const gradeAt=(s,d)=>(s.gh||[]).find(x=>d<x.u)?.g??s.grade; // උසස් කිරීමට පෙර දිනවල පැරණි ශ්‍රේණිය
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let toastT;
@@ -283,7 +284,7 @@ const localPhone=p=>{const n=waNum(p);return n.startsWith('94')?'0'+n.slice(2):n
 /* ============ IndexedDB ============ */
 const STORES=['students','att','fees','tutes','tests','marks','meta'];
 const M={students:new Map(),att:new Map(),fees:new Map(),tutes:new Map(),tests:new Map(),marks:new Map()};
-let S={k:'settings',fee:300,tute:200,feeMode:'present',days:{},cal:{},tpl:{},seq:0,lastBackup:'',logo:'',cardName:'',cardQual:null,enSuj:'',enIng:'',gr:GR};
+let S={k:'settings',fee:300,tute:200,feeMode:'present',days:{},cal:{},tpl:{},seq:0,lastBackup:'',logo:'',cardName:'',cardQual:null,enSuj:'',enIng:'',gr:GR,prom:null};
 let db=null;
 function openDB(){return new Promise((ok,no)=>{
   const r=indexedDB.open('maths-class-db',2);
@@ -316,9 +317,9 @@ function sched(c,d){ // මේ පන්තියට මේ දිනය නි�
 }
 function monthDays(ym){const n=new Date(+ym.slice(0,4),+ym.slice(5),0).getDate();return Array.from({length:n},(_,i)=>ym+'-'+p2(i+1))}
 function info(s,ym){
-  const T=today(),c=cls(s),o={dates:[],due:0,dueN:0,got:0,gotN:0,pres:0};
+  const T=today(),o={dates:[],due:0,dueN:0,got:0,gotN:0,pres:0};
   for(const d of monthDays(ym)){
-    const k=d+'|'+s.id,a=M.att.get(k),f=M.fees.get(k),sc=sched(c,d);
+    const k=d+'|'+s.id,a=M.att.get(k),f=M.fees.get(k),sc=sched(s.inst+'-'+gradeAt(s,d),d);
     if(!a&&!f&&!sc)continue;
     const due=!f&&d<=T&&(!!a||(S.feeMode==='all'&&sc&&d>=s.joined));
     if(a)o.pres++; if(f){o.got+=f.amt;o.gotN++} if(due){o.due+=S.fee;o.dueN++}
@@ -332,7 +333,7 @@ function info(s,ym){
 }
 const active=()=>[...M.students.values()].filter(s=>s.active);
 const byName=(a,b)=>a.grade-b.grade||a.name.localeCompare(b.name,'si');
-const U={v:'home',inst:'',grade:0,ym:today().slice(0,7),q:'',due:false,sel:new Set(),mt:''};
+const U={v:'home',inst:'',grade:0,ym:today().slice(0,7),q:'',due:false,sel:new Set(),mt:'',yr:''};
 const inF=s=>(!U.inst||s.inst===U.inst)&&(!U.grade||s.grade===U.grade);
 const filtered=()=>active().filter(inF).sort(byName);
 function totals(ym,filt){
@@ -498,7 +499,7 @@ async function submitStudent(f,again){
   if(!name){f.elements.name.focus();return e('සිසුවාගේ නම ඇතුළත් කරන්න.')}
   if(ph&&!waNum(ph)){f.elements.phone.focus();return e('දුරකථන අංකය වැරදියි. ඉලක්කම් 10ක් (0771234567) ඇතුළත් කරන්න.')}
   const seq=id?S.seq:S.seq+1;
-  const s={id:id||'M'+String(seq).padStart(4,'0'),name,nameEn:g('nameEn').replace(/\s+/g,' '),inst:g('inst'),grade:+g('grade'),phone:waNum(ph),joined:g('joined')||today(),active:id?f.elements.active.checked:true,photo,created:old?.created||Date.now()};
+  const s={id:id||'M'+String(seq).padStart(4,'0'),name,nameEn:g('nameEn').replace(/\s+/g,' '),inst:g('inst'),grade:+g('grade'),phone:waNum(ph),joined:g('joined')||today(),active:id?f.elements.active.checked:true,photo,created:old?.created||Date.now(),...(old?.gh?{gh:old.gh}:{})};
   if(!await save([['students','put',s],['meta','put',{...S,seq}]]))return;
   toast(`${s.name} සුරැකුණි`);render();
   if(again){U.inst=s.inst;U.grade=s.grade;render();editSheet()}
@@ -537,10 +538,27 @@ function settings(){
   <label class="f">කාඩ්පතේ නම<input data-c="card" data-k="cardName" maxlength="60" value="${esc(S.cardName||CARD.cardName)}"></label><label class="f" style="margin:0">නමට යටින් පේළිය<input data-c="card" data-k="cardQual" maxlength="60" value="${esc(S.cardQual??QUAL)}"></label><div class="two" style="margin-top:12px"><label class="f" style="margin:0">සුජය (English)<input data-c="card" data-k="enSuj" maxlength="40" value="${esc(instEn('suj'))}"></label><label class="f" style="margin:0">ඉගැන්රා (English)<input data-c="card" data-k="enIng" maxlength="40" value="${esc(instEn('ing'))}"></label></div></div>
   <div class="card"><h3>ගාස්තු</h3><div class="two" style="margin-top:8px"><label class="f">දිනක ගාස්තුව (රු.)<input type="number" inputmode="numeric" min="0" data-c="amt" data-k="fee" value="${S.fee}"></label><label class="f">Tute ගාස්තුව (රු.)<input type="number" inputmode="numeric" min="0" data-c="amt" data-k="tute" value="${S.tute}"></label></div>
   <label class="f" style="margin:0">හිඟ මුදල් ගණනය කරන්නේ<select data-c="mode"><option value="present" ${S.feeMode==='present'?'selected':''}>පැමිණි දිනවලට පමණයි</option><option value="all" ${S.feeMode==='all'?'selected':''}>පැවැත්වූ සියලුම දිනවලට</option></select></label></div>
+  <div class="card"><h3>අලුත් අධ්‍යයන වර්ෂය</h3>${promY()<=FIRSTY?`<p class="small muted" style="margin-top:4px">සිසුන් ${FIRSTY} වර්ෂයේ ශ්‍රේණියටම ඇතුළත් කරන්න. ඊළඟ ශ්‍රේණියට යවන බොත්තම ${FIRSTY} නොවැම්බර් සිට මෙහි පෙන්වයි.</p>`:S.prom?.y===promY()?`<p class="small muted" style="margin:4px 0 10px">${S.prom.y} සඳහා ${S.prom.at} දින උසස් කළා. ඊළඟ ශ්‍රේණියට ${S.prom.up.length}, අක්‍රිය කළ 11 ශ්‍රේණිය ${S.prom.off.length}.</p><button class="btn red" data-a="unpromote">වැරදුණා, ආපසු ගන්න</button>`:`<p class="small muted" style="margin:4px 0 10px">සක්‍රිය සියලු සිසුන් ඊළඟ ශ්‍රේණියට යවයි. 11 ශ්‍රේණියේ අය අක්‍රිය වේ. පැරණි ලකුණු, පැමිණීම්, ගෙවීම් රැඳේ.</p><button class="btn navy" data-a="promote">${promY()} සඳහා උසස් කරන්න</button>`}</div>
   <div class="card"><h3>සාමාර්ථ සීමා (%)</h3><p class="small muted" style="margin:4px 0 8px">S සීමාවට අඩු ලකුණු W වේ.</p><div class="four" style="grid-template-columns:repeat(4,minmax(0,1fr))">${['A','B','C','S'].map(k=>`<label class="f" style="margin:0">${k}<input type="number" inputmode="numeric" min="1" max="100" data-c="gr" data-k="${k}" value="${S.gr[k]}"></label>`).join('')}</div></div>
   <div class="card"><h3>Backup / Restore</h3><p class="small muted" style="margin:4px 0 10px">${S.lastBackup?'අවසන් backup: '+S.lastBackup:'තවම backup එකක් ගෙන නැත.'} Backup ගොනුවේ සිසුන්ගේ පෞද්ගලික තොරතුරු ඇති නිසා ආරක්ෂිතව තබා ගන්න.</p><div class="row"><button class="btn gold" data-a="backup">Backup (JSON)</button><button class="btn" data-a="restore">Restore (JSON)</button></div></div>
   <div class="card"><h3>CSV (Excel)</h3><p class="small muted" style="margin:4px 0 10px">Import තීරු: name, name_en, institute, grade, phone. මාසික වාර්තාව ${ymName(U.ym)} සඳහායි.</p><div class="row"><button class="btn" data-a="csvS">සිසුන් Export</button><button class="btn" data-a="csvM">මාසික වාර්තාව</button><button class="btn" data-a="csvI">සිසුන් Import</button></div></div>
   <div class="card"><h3>WhatsApp පණිවිඩ</h3><p class="small muted" style="margin:4px 0 10px">{name} වැනි කොටස් ස්වයංක්‍රීයව පිරේ. හිස් කළොත් මුල් පණිවිඩය යෙදේ.</p>${Object.keys(TPL).map(k=>`<label class="f">${TPLN[k]}<textarea data-c="tpl" data-k="${k}">${esc(S.tpl[k]||TPL[k])}</textarea></label>`).join('')}</div>`,settings);
+}
+
+/* ============ ඊළඟ ශ්‍රේණියට යැවීම ============ */
+const FIRSTY=2027; // app එක භාවිතය ආරම්භ කළ වර්ෂය: සිසුන් මුලින්ම ඇතුළත් කරන්නේ එම වර්ෂයේ ශ්‍රේණියටයි
+const promY=()=>+today().slice(0,4)+(+today().slice(5,7)>=11?1:0);
+async function promote(){
+  const y=promY(),at=today(),L=active(),up=L.filter(s=>s.grade<11),off=L.filter(s=>s.grade===11);
+  if(S.prom?.y===y||y<=FIRSTY)return;if(!L.length)return toast('සක්‍රිය සිසුන් නැත',true);
+  if(!confirm(`${y} වර්ෂයට උසස් කරන්නද?\n\nඊළඟ ශ්‍රේණියට: ${up.length}\nඅක්‍රිය වන 11 ශ්‍රේණිය: ${off.length}\n\nමීට පෙර Backup එකක් ගෙන නැත්නම් Cancel ඔබා පළමුව Backup ගන්න.`))return;
+  if(await save([...up.map(s=>['students','put',{...s,grade:s.grade+1,gh:[...(s.gh||[]),{u:at,g:s.grade}]}]),...off.map(s=>['students','put',{...s,active:false}]),['meta','put',{...S,prom:{y,at,up:up.map(s=>s.id),off:off.map(s=>s.id)}}]])){refresh();toast(`සිසුන් ${up.length} උසස් කළා, ${off.length} අක්‍රිය කළා`)}
+}
+async function unpromote(){
+  const p=S.prom;if(!p||!confirm('උසස් කිරීම ආපසු ගෙන සිසුන් පෙර ශ්‍රේණිවලට යවන්නද?'))return;const ops=[];
+  for(const id of p.up){const s=M.students.get(id),h=s?.gh?.[s.gh.length-1];if(h&&h.u===p.at&&s.grade===h.g+1)ops.push(['students','put',{...s,grade:h.g,gh:s.gh.slice(0,-1)}])}
+  for(const id of p.off){const s=M.students.get(id);if(s&&s.grade===11&&!s.active)ops.push(['students','put',{...s,active:true}])}
+  if(await save([...ops,['meta','put',{...S,prom:null}]])){refresh();toast('උසස් කිරීම ආපසු ගත්තා')}
 }
 
 /* ============ පැමිණීම / ගාස්තු ============ */
@@ -566,9 +584,11 @@ const testAvg=t=>mean([...M.marks.values()].filter(m=>m.tid===t.k&&num(m.m)).map
 const hist=sid=>[...M.marks.values()].filter(m=>m.sid===sid&&M.tests.has(m.tid)).map(m=>M.tests.get(m.tid)).sort(byDate);
 /* පසුගිය වසරක පරීක්ෂණයක් නම් එදා සිටි අය පමණයි */
 function roster(ts,inst,grade){
-  const had=new Set([...M.marks.values()].filter(m=>ts.some(t=>t.k===m.tid)).map(m=>m.sid)),old=had.size&&ts.every(t=>t.d.slice(0,4)<today().slice(0,4));
+  const had=new Set([...M.marks.values()].filter(m=>ts.some(t=>t.k===m.tid)).map(m=>m.sid)),old=had.size&&ts.every(t=>t.d.slice(0,4)<today().slice(0,4)||(S.prom&&t.d<S.prom.at));
   return [...M.students.values()].filter(s=>had.has(s.id)||(!old&&s.active&&s.inst===inst&&s.grade===grade)).sort(byName);
 }
+const yearsOf=ts=>[...new Set(ts.map(t=>t.d.slice(0,4)))].sort().reverse();
+const yearTests=ts=>{const Y=yearsOf(ts),y=Y.includes(U.yr)?U.yr:Y[0];return ts.filter(t=>t.d.startsWith(y))};
 function change(sid,upto){
   let h=hist(sid).filter(t=>pctOf(t,sid)!=null);if(upto)h=h.slice(0,h.findIndex(t=>t.k===upto)+1);
   return h.length<2?null:Math.round(pctOf(h[h.length-1],sid))-Math.round(pctOf(h[h.length-2],sid));
@@ -584,9 +604,9 @@ function markMsg(s,type,tk){
 }
 
 V.marks=()=>{
-  const c=U.inst&&U.grade,prog=U.mt==='prog',ts=testsOf(U.inst,U.grade);
+  const c=U.inst&&U.grade,prog=U.mt==='prog',all=testsOf(U.inst,U.grade),ts=yearTests(all),Y=yearsOf(all);
   let h=`<div class="h"><h2>ඒකක පරීක්ෂණ</h2><button class="btn gold" data-a="testEdit">${ic('plus')}නව පරීක්ෂණයක්</button></div>${filters()}
-  <div class="seg" role="group" aria-label="දර්ශනය" style="margin-bottom:12px"><button data-a="mt" data-v="" aria-pressed="${!prog}">පරීක්ෂණ</button><button data-a="mt" data-v="prog" aria-pressed="${prog}">ළමයින්ගේ ප්‍රගතිය</button></div>`;
+  <div class="seg" role="group" aria-label="දර්ශනය" style="margin-bottom:12px"><button data-a="mt" data-v="" aria-pressed="${!prog}">පරීක්ෂණ</button><button data-a="mt" data-v="prog" aria-pressed="${prog}">ළමයින්ගේ ප්‍රගතිය</button></div>${Y.length>1&&(!prog||c)?`<label class="f">වර්ෂය<select data-c="yr">${Y.map(y=>`<option ${ts[0].d.startsWith(y)?'selected':''}>${y}</option>`).join('')}</select></label>`:''}`;
   if(!prog)return h+(ts.length?`<ul class="list">${ts.reverse().map(t=>{const L=roster([t],t.inst,t.grade),n=L.filter(s=>mOf(t,s.id)).length;
     return`<li><button class="item" data-a="test" data-k="${esc(t.k)}"><span class="av">${t.grade}</span><span class="t"><b>${esc(t.unit)}</b><span class="small muted">${INST[t.inst].n}, ${t.d.slice(0,4)} ${dName(t.d)}<br>සාමාන්‍යය ${pc(testAvg(t))}</span></span><span class="tag ${L.length&&n===L.length?'g':''}">${n} / ${L.length}</span>${ic('r')}</button></li>`}).join('')}</ul>`
     :'<div class="empty">මෙම තේරීමට පරීක්ෂණ නැත. “නව පරීක්ෂණයක්” ඔබන්න.</div>');
@@ -687,7 +707,7 @@ function drawMarkRes(){
   else if(r.k==='bad')$('#scanRes').innerHTML=`<div class="res bad" style="margin:0"><p class="st bad">ලකුණු දැමිය නොහැක</p>${r.t?`<h3>${esc(r.t)}</h3>`:''}<p>${esc(r.msg)}</p></div>`;
   else{const s=M.students.get(r.id);$('#scanRes').innerHTML=`<div class="mrow"><span class="t"><b style="font-size:1.2rem">${esc(s.name)}</b><span class="small muted">ලකුණු / ${t.max}. ඉබේම සුරැකේ.</span><span class="good" data-res style="font-weight:700">${mRes(t,s)}</span></span>${mInput(t,s)}${abBtn(t,s)}</div>`;$('#scanRes .mk').focus()}
 }
-const csvMarks=()=>{const ts=testsOf(U.inst,U.grade),L=roster(ts,U.inst,U.grade);return saveFile(csv([['id','name','average_%',...ts.map(t=>`${t.unit} (${t.d}) /${t.max}`)],...L.map(s=>{const a=mean(ts.map(t=>pctOf(t,s.id)).filter(num));return[s.id,s.name,a==null?'':Math.round(a),...ts.map(t=>{const m=mOf(t,s.id);return!m?'':m.ab?'AB':m.m})]})]),`marks-${U.inst}-${U.grade}-${today()}.csv`)};
+const csvMarks=()=>{const ts=yearTests(testsOf(U.inst,U.grade)),L=roster(ts,U.inst,U.grade);return saveFile(csv([['id','name','average_%',...ts.map(t=>`${t.unit} (${t.d}) /${t.max}`)],...L.map(s=>{const a=mean(ts.map(t=>pctOf(t,s.id)).filter(num));return[s.id,s.name,a==null?'':Math.round(a),...ts.map(t=>{const m=mOf(t,s.id);return!m?'':m.ab?'AB':m.m})]})]),`marks-${U.inst}-${U.grade}-${today()}.csv`)};
 
 /* ============ QR Scanner ============ */
 let actx;
@@ -842,7 +862,7 @@ function clean(o){ // backup ගොනුව පරීක්ෂා කිරී�
   if(!o||o.app!=='maths-class'||!Array.isArray(o.students))throw 0;
   const amt=v=>Math.max(0,Math.round(+v||0)),arr=v=>Array.isArray(v)?v:[],r={students:[],att:[],fees:[],tutes:[],tests:[],marks:[]},ids=new Set(),tm=new Map();
   for(const s of o.students){if(!/^M\d{4,}$/.test(s?.id)||ids.has(s.id)||!INST[s.inst]||!GRADES.includes(+s.grade)||!s.name)continue;ids.add(s.id);
-    r.students.push({id:s.id,name:String(s.name).slice(0,80),nameEn:typeof s.nameEn==='string'?s.nameEn.slice(0,80):'',inst:s.inst,grade:+s.grade,phone:waNum(s.phone),joined:DR.test(s.joined)?s.joined:today(),active:s.active!==false,photo:/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s.photo)?s.photo:'',created:+s.created||0})}
+    r.students.push({id:s.id,name:String(s.name).slice(0,80),nameEn:typeof s.nameEn==='string'?s.nameEn.slice(0,80):'',inst:s.inst,grade:+s.grade,phone:waNum(s.phone),joined:DR.test(s.joined)?s.joined:today(),active:s.active!==false,photo:/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s.photo)?s.photo:'',created:+s.created||0,...(arr(s.gh).length?{gh:s.gh.filter(x=>DR.test(x?.u)&&GRADES.includes(x.g)).map(x=>({u:x.u,g:x.g}))}:{})})}
   const pd=v=>DR.test(v)?v:'';
   for(const a of arr(o.att))if(ids.has(a?.sid)&&DR.test(a.d))r.att.push({k:a.d+'|'+a.sid,sid:a.sid,d:a.d,t:/^\d\d:\d\d$/.test(a.t)?a.t:'00:00'});
   for(const a of arr(o.fees))if(ids.has(a?.sid)&&DR.test(a.d))r.fees.push({k:a.d+'|'+a.sid,sid:a.sid,d:a.d,amt:amt(a.amt),paidAt:pd(a.paidAt)});
@@ -854,6 +874,7 @@ function clean(o){ // backup ගොනුව පරීක්ෂා කිරී�
   for(const[k,v]of Object.entries(q.cal||{}))if(/^(suj|ing)-\d+\|\d{4}-\d\d-\d\d$/.test(k)&&(v==='add'||v==='off'))n.cal[k]=v;
   for(const k in TPL)if(typeof q.tpl?.[k]==='string')n.tpl[k]=q.tpl[k].slice(0,2000);
   const gv=['A','B','C','S'].map(k=>+q.gr?.[k]);n.gr=gv.every((v,i)=>v>0&&v<=100&&(!i||v<gv[i-1]))?{A:gv[0],B:gv[1],C:gv[2],S:gv[3]}:GR;
+  const pr=q.prom;n.prom=pr&&Number.isInteger(pr.y)&&DR.test(pr.at)?{y:pr.y,at:pr.at,up:arr(pr.up).filter(x=>ids.has(x)),off:arr(pr.off).filter(x=>ids.has(x))}:null;
   n.seq=Math.max(amt(q.seq),0,...r.students.map(s=>+s.id.slice(1)));r.settings=n;return r;
 }
 let pending=null;
@@ -913,7 +934,7 @@ const installNote=()=>deferred?`<div class="note"><p>මෙය app එකක් 
 const A={
   go:d=>{U.v=d.v;render();scrollTo(0,0)}, scan:()=>{SC.test='';openScan()}, closeScan:()=>$('#scan').close(), retry:startCam,
   torch:async()=>{try{SC.torch=!SC.torch;await SC.stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:SC.torch}]})}catch{toast('ෆ්ලෑෂ් ලයිට් භාවිත කළ නොහැක',true)}},
-  close:closeSheet, settings, timetable,
+  close:closeSheet, settings, timetable, promote, unpromote,
   mt:d=>{U.mt=d.v;render()}, test:d=>{curT=d.k;testSheet()}, testEdit:d=>testEdit(d.k), tmsg:msgSheet, abs:(d,b)=>toggleAbs(d.k,d.id,b),
   prog:d=>{curId=d.id;progSheet()}, pt:d=>toast(d.m), csvK:csvMarks, scanM:d=>{SC.test=d.k;openScan()},
   testDel:async d=>{const t=M.tests.get(d.k),L=[...M.marks.values()].filter(m=>m.tid===d.k);if(!confirm(`“${t.unit}” පරීක්ෂණය සහ එහි ලකුණු ${L.length}ක් ස්ථිරවම මකන්නද?`))return;if(await save([['tests','del',d.k],...L.map(m=>['marks','del',m.k])])){closeSheet();render();toast('පරීක්ෂණය මකා දැමුවා')}},
@@ -952,6 +973,7 @@ document.addEventListener('change',async e=>{
   if(t.id==='fileJson'||t.id==='fileCsv'){const f=t.files[0];t.value='';if(f)await(t.id==='fileJson'?pickJson(f):importCsv(f));return}
   if(t.id==='fileLogo'){const f=t.files[0];t.value='';if(f){let l;try{l=await readLogo(f)}catch{return toast('Logo රූපය කියවිය නොහැක. PNG හෝ JPG එකක් තෝරන්න.',true)}if(await save([['meta','put',{...S,logo:l}]])){refresh();toast('Logo එක කාඩ්පත්වලට එකතු කළා')}}return}
   if(d.c==='card'){const v=t.value.trim();if(await save([['meta','put',{...S,[d.k]:v===CARD[d.k]?'':v}]])){if(CARD[d.k]&&!v)t.value=CARD[d.k];render();toast('කාඩ්පත යාවත්කාලීන කළා')}}
+  if(d.c==='yr'){U.yr=t.value;render()}
   if(d.c==='due'){U.due=t.checked;render()}
   if(d.c==='sel'){t.checked?U.sel.add(d.id):U.sel.delete(d.id);const y=scrollY;render();scrollTo(0,y)}
   if(d.c==='day'){const days={...S.days};t.value===''?delete days[d.k]:days[d.k]=+t.value;await saveS({days});refresh()}
