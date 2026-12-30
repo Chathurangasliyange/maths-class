@@ -134,6 +134,10 @@ input.mk[aria-invalid=true]{border-color:var(--red)!important;background:var(--r
 .key i.ln{width:22px;height:0;border:0;border-top:3px solid var(--navy2);border-radius:0;background:none;vertical-align:4px}.key i.av2{border-top:3px dashed var(--muted)}
 #plot text{font-size:12px;fill:#525D85}#plot svg{display:block}
 
+.qp{height:8px;border-radius:8px;background:#DDE3F2;margin:4px 0 14px;overflow:hidden}.qp i{display:block;height:100%;background:var(--gold)}
+#lock{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;background:var(--navy);color:#fff}#lock[open]{display:grid;place-items:center}#lock::backdrop{background:var(--navy)}
+#lock form{width:min(320px,86vw);display:grid;gap:14px;text-align:center}#lock img{width:96px;height:96px;margin:auto;border-radius:20px;background:#fff}#lock #lp{color:var(--ink);text-align:center;font-size:1.6rem;letter-spacing:.3em}#lock .err{color:#FFB4AD}#lock .fg{background:none;border:0;color:#BAC5EA;min-height:44px;text-decoration:underline}
+
 /* dialogs */
 dialog{border:0;padding:0;color:var(--ink)}
 dialog.sheet{width:100%;max-width:640px;max-height:92dvh;margin:auto auto 0;border-radius:20px 20px 0 0;background:var(--bg);overflow:auto;overscroll-behavior:contain}
@@ -216,7 +220,8 @@ dialog::backdrop{background:rgba(7,18,53,.62)}
   <div id="cam"><video id="video" playsinline muted autoplay></video><div class="frame"></div><div id="camMsg" hidden></div></div>
   <div id="scanRes" aria-live="assertive"></div>
 </dialog>
-<input type="file" id="fileJson" accept=".json,application/json" hidden>
+<dialog id="lock" aria-label="PIN අගුල"><form id="fl" novalidate><img src="./icon-192.png" alt=""><h2>PIN එක ඇතුළත් කරන්න</h2><input id="lp" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="PIN"><p class="err" id="le" role="alert"></p><button class="btn gold" type="submit">අගුල හරින්න</button><button class="fg" type="button" data-a="forgot">PIN අමතකද? Backup ගොනුවකින් හරින්න</button><input type="file" id="fileUnlock" accept=".json,.txt,application/json,text/plain" hidden></form></dialog>
+<input type="file" id="fileJson" accept=".json,.txt,application/json,text/plain" hidden>
 <input type="file" id="fileLogo" accept="image/png,image/jpeg,image/webp" hidden>
 <input type="file" id="fileCsv" accept=".csv,text/csv" hidden>
 <div id="print"></div>
@@ -284,7 +289,7 @@ const localPhone=p=>{const n=waNum(p);return n.startsWith('94')?'0'+n.slice(2):n
 /* ============ IndexedDB ============ */
 const STORES=['students','att','fees','tutes','tests','marks','meta'];
 const M={students:new Map(),att:new Map(),fees:new Map(),tutes:new Map(),tests:new Map(),marks:new Map()};
-let S={k:'settings',fee:300,tute:200,feeMode:'present',days:{},cal:{},tpl:{},seq:0,lastBackup:'',logo:'',cardName:'',cardQual:null,enSuj:'',enIng:'',gr:GR,prom:null};
+let S={k:'settings',fee:300,tute:200,feeMode:'present',days:{},cal:{},tpl:{},seq:0,lastBackup:'',logo:'',cardName:'',cardQual:null,enSuj:'',enIng:'',gr:GR,prom:null,pin:null};
 let db=null;
 function openDB(){return new Promise((ok,no)=>{
   const r=indexedDB.open('maths-class-db',2);
@@ -392,11 +397,11 @@ V.home=()=>{
   if(!standalone())h+=installNote();
   if(!st.length)h+=`<div class="empty"><b>තවම සිසුන් නැත</b><br>පළමු සිසුවා එකතු කරන්න, නැත්නම් සැකසුම් තුළින් CSV ලැයිස්තුවක් ගන්න.<br><button class="btn gold" data-a="edit">${ic('plus')}සිසුවෙකු එකතු කරන්න</button></div><div style="height:12px"></div>`;
   else if(noDays)h+=`<div class="note"><p>පන්ති පැවැත්වෙන දවස් තෝරන්න. එවිට මාසයේ දින 4ක් හෝ 5ක් ස්වයංක්‍රීයව සකස් වේ.</p><button class="btn navy" data-a="timetable">පන්ති දවස් තෝරන්න</button></div>`;
-  else if(old)h+=`<div class="note"><p>${S.lastBackup?'අවසන් backup එක '+dName(S.lastBackup)+' දිනයි.':'තවම backup එකක් ගෙන නැත.'} දුරකථනය නැති වුවහොත් දත්ත ආරක්ෂා කර ගැනීමට backup එකක් ගන්න.</p><button class="btn navy" data-a="backup">${ic('down')}දැන් Backup ගන්න</button></div>`;
+  else if(old)h+=`<div class="note"><p>${S.lastBackup?'අවසන් backup එක '+dName(S.lastBackup)+' දිනයි.':'තවම backup එකක් ගෙන නැත.'} දුරකථනය නැති වුවහොත් දත්ත ආරක්ෂා කර ගැනීමට backup එකක් ගන්න.</p><div class="row"><button class="btn navy" data-a="shareBk">Gmail / Drive එකට</button><button class="btn" data-a="backup">${ic('down')}Phone එකට</button></div></div>`;
   h+=`<div class="h"><h2>අද, ${dName(T)} ${DAYS[wd(T)]}</h2></div>
   <div class="stats"><div class="stat hero"><span class="small muted">අද පැමිණි සිසුන්</span><b>${pres}</b></div><div class="stat hero"><span class="small muted">අද ලැබුණු මුදල</span><b>${rs(cash)}</b></div></div>
   <button class="btn gold" style="width:100%;margin-top:10px;min-height:54px" data-a="scan">${ic('qr')}QR Scan ආරම්භ කරන්න</button>
-  <div class="h"><h2>අද පන්ති</h2></div>`;
+  ${attnHome()}<div class="h"><h2>අද පන්ති</h2></div>`;
   h+=rows.length?`<ul class="list">${rows.map(r=>`<li><button class="item" data-a="absent" data-c="${r.c}"><span class="av">${r.g}</span><span class="t"><b>${instN(r.i)}</b><span class="small muted">${r.g} ශ්‍රේණිය, නොපැමිණි ${r.L-r.n}</span></span><span class="tag ${r.n===r.L?'g':''}">${r.n} / ${r.L}</span>${ic('r')}</button></li>`).join('')}</ul>`:`<div class="empty">අද පන්ති නියමිත නැත.</div>`;
   h+=`<div class="h"><h2>${ymName(ym)} ගාස්තු</h2><button class="btn" data-a="go" data-v="fees">විස්තර</button></div>${moneyCards(t)}
   <div class="h"><h2>සිසුන් ${st.length}</h2></div><ul class="list">${Object.keys(INST).map(i=>{const L=st.filter(s=>s.inst===i);return`<li class="item"><span class="t"><b>${instN(i)}</b><span class="small muted">${GRADES.map(g=>[g,L.filter(s=>s.grade===g).length]).filter(x=>x[1]).map(x=>`${x[0]} ශ්‍රේණිය: ${x[1]}`).join(', ')||'සිසුන් නැත'}</span></span><span class="tag">${L.length}</span></li>`}).join('')}</ul>`;
@@ -417,11 +422,12 @@ V.fees=()=>{
   const c=U.inst&&U.grade?U.inst+'-'+U.grade:'',t=totals(U.ym,inF);let L=filtered().map(s=>[s,info(s,U.ym)]);
   if(U.due)L=L.filter(x=>x[1].pend>0);
   let h=`<div class="month"><button class="iconbtn" data-a="mon" data-v="-1" aria-label="පෙර මාසය">${ic('l')}</button><strong>${ymName(U.ym)}</strong><button class="iconbtn" data-a="mon" data-v="1" aria-label="ඊළඟ මාසය">${ic('r')}</button></div>${filters()}${moneyCards(t)}`;
+  const qd=qBtn('due');
   if(c){const ds=monthDays(U.ym).filter(d=>sched(c,d));
     h+=S.days[c]==null&&!ds.length?`<div class="note" style="margin:12px 0 0"><p>මෙම පන්තියට දවසක් තෝරා නැත. තෝරන තුරු පැමිණි දින පමණක් පෙන්වයි.</p><button class="btn navy" data-a="class" data-c="${c}">දවස තෝරන්න</button></div>`
     :`<div class="card item" style="margin-top:12px"><span class="t"><b>පන්ති දින ${ds.length}ක්</b><span class="small muted num">${ds.map(d=>+d.slice(8)).join(', ')||'දින නැත'}</span></span><button class="btn" data-a="class" data-c="${c}">දින වෙනස් කරන්න</button></div>`}
   h+=`<label class="item" style="padding:6px 2px"><input type="checkbox" data-c="due" ${U.due?'checked':''}><span>ගෙවීමට ඇති අය පමණක්</span></label>
-  <div class="key"><span><i class="p"></i>ගෙවා ඇත</span><span><i class="d"></i>ගෙවා නැත</span><span><i></i>නොපැමිණි / ඉදිරි දින</span></div>`;
+  <div class="key"><span><i class="p"></i>ගෙවා ඇත</span><span><i class="d"></i>ගෙවා නැත</span><span><i></i>නොපැමිණි / ඉදිරි දින</span></div>${qd}`;
   h+=L.length?`<ul class="list">${L.map(([s,i])=>`<li class="fee"><div class="hd"><button data-a="student" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><span class="small muted">${INST[s.inst].n}, ${s.grade} ශ්‍රේණිය</span></button>${i.pend?`<span class="tag r num">${rs(i.pend)}</span>`:i.all?'<span class="tag g">ගෙවා ඇත</span>':''}${i.pend||i.all?waBtn(s,i.pend?'due':'paid','',U.ym,'iconbtn'):''}</div>${dayGrid(s,i,U.ym)}</li>`).join('')}</ul>`
     :`<div class="empty">${U.due?'මෙම තේරීමේ හිඟ ගාස්තු නැත.':'මෙම තේරීමට සිසුන් නැත.'}</div>`;
   return h;
@@ -471,6 +477,7 @@ function studentSheet(){
   <div class="card"><div class="month"><button class="iconbtn" data-a="mon" data-v="-1" aria-label="පෙර මාසය">${ic('l')}</button><strong>${ymName(U.ym)}</strong><button class="iconbtn" data-a="mon" data-v="1" aria-label="ඊළඟ මාසය">${ic('r')}</button></div>
   ${dayGrid(s,i,U.ym)}<p class="small muted" style="margin-top:10px">පැමිණි දින ${i.pres}, ගෙවූ ${rs(i.all)}, <span class="${i.pend?'bad':''}">හිඟ ${rs(i.pend)}</span></p></div>
   ${hist(s.id).length?`<div class="card item"><span class="t"><b>ඒකක පරීක්ෂණ</b><span class="small muted">පරීක්ෂණ ${hist(s.id).length}, සාමාන්‍යය ${pc(mean(hist(s.id).map(t=>pctOf(t,s.id)).filter(num)))}</span></span><button class="btn navy" data-a="prog" data-id="${s.id}">ප්‍රගතිය</button></div>`:''}
+  <button class="btn gold" style="width:100%;margin-top:10px" data-a="rep" data-id="${s.id}">මාසික වාර්තා කාඩ්පත</button>
   <div class="h"><h2>WhatsApp පණිවිඩ</h2></div><div class="row">${a?waBtn(s,'present','පැමිණි බව'):waBtn(s,'absent','නොපැමිණි බව')}${i.pend?waBtn(s,'due','හිඟ ගාස්තු',U.ym):''}${i.all?waBtn(s,'paid','ගෙවූ බව',U.ym):''}</div>
   <div class="h"><h2>හැඳුනුම්පත</h2></div><div class="idc"><canvas id="sc" width="1011" height="638" role="img" aria-label="හැඳුනුම්පත"></canvas></div>
   <div class="row" style="margin-top:10px"><button class="btn" data-a="png" data-id="${s.id}">${ic('down')}PNG</button><button class="btn" data-a="edit" data-id="${s.id}">සංස්කරණය</button><button class="btn red" data-a="del" data-id="${s.id}">මකන්න</button></div>`,studentSheet);
@@ -529,8 +536,8 @@ function timetable(){
 function absentSheet(){
   const[i,g]=curC.split('-'),T=today(),L=active().filter(s=>cls(s)===curC).sort(byName),ab=L.filter(s=>!M.att.has(T+'|'+s.id)),pr=L.filter(s=>M.att.has(T+'|'+s.id)),sn=sent();
   const li=(s,t)=>`<li class="item"><button class="t" style="background:none;border:0;text-align:left;min-height:44px;padding:0" data-a="mark" data-id="${s.id}"><b>${esc(s.name)}</b><span class="small muted">${t==='present'?'පැමිණි වේලාව '+M.att.get(T+'|'+s.id).t:'ඔබා පැමිණි බව සටහන් කරන්න'}</span></button>${sn.includes(s.id+t)?'<span class="tag g">විවෘත කළා</span>':''}${waBtn(s,t,'')}</li>`;
-  sheet(`${INST[i].n}, ${g} ශ්‍රේණිය`,`<p class="small muted">WhatsApp බොත්තම ඔබා, විවෘත වන chat එකේ Send ඔබන්න.</p><div class="h"><h2>නොපැමිණි ${ab.length}</h2></div>${ab.length?`<ul class="list">${ab.map(s=>li(s,'absent')).join('')}</ul>`:'<div class="empty">සියලු දෙනාම පැමිණ ඇත.</div>'}
-  <div class="h"><h2>පැමිණි ${pr.length}</h2></div>${pr.length?`<ul class="list">${pr.map(s=>li(s,'present')).join('')}</ul>`:'<div class="empty">තවම කිසිවෙක් scan කර නැත.</div>'}`,absentSheet);
+  sheet(`${INST[i].n}, ${g} ශ්‍රේණිය`,`<p class="small muted">WhatsApp බොත්තම ඔබා, විවෘත වන chat එකේ Send ඔබන්න.</p><div class="h"><h2>නොපැමිණි ${ab.length}</h2></div>${qBtn('absent')}${ab.length?`<ul class="list">${ab.map(s=>li(s,'absent')).join('')}</ul>`:'<div class="empty">සියලු දෙනාම පැමිණ ඇත.</div>'}
+  <div class="h"><h2>පැමිණි ${pr.length}</h2></div>${qBtn('present')}${pr.length?`<ul class="list">${pr.map(s=>li(s,'present')).join('')}</ul>`:'<div class="empty">තවම කිසිවෙක් scan කර නැත.</div>'}`,absentSheet);
 }
 function settings(){
   sheet('සැකසුම්',`<div class="card"><h3>පන්ති දවස්</h3><p class="small muted" style="margin:4px 0 10px">එක් එක් පන්තිය පැවැත්වෙන සතියේ දවස.</p><button class="btn navy" data-a="timetable">දවස් තෝරන්න</button></div>
@@ -540,9 +547,10 @@ function settings(){
   <label class="f" style="margin:0">හිඟ මුදල් ගණනය කරන්නේ<select data-c="mode"><option value="present" ${S.feeMode==='present'?'selected':''}>පැමිණි දිනවලට පමණයි</option><option value="all" ${S.feeMode==='all'?'selected':''}>පැවැත්වූ සියලුම දිනවලට</option></select></label></div>
   <div class="card"><h3>අලුත් අධ්‍යයන වර්ෂය</h3>${promY()<=FIRSTY?`<p class="small muted" style="margin-top:4px">සිසුන් ${FIRSTY} වර්ෂයේ ශ්‍රේණියටම ඇතුළත් කරන්න. ඊළඟ ශ්‍රේණියට යවන බොත්තම ${FIRSTY} නොවැම්බර් සිට මෙහි පෙන්වයි.</p>`:S.prom?.y===promY()?`<p class="small muted" style="margin:4px 0 10px">${S.prom.y} සඳහා ${S.prom.at} දින උසස් කළා. ඊළඟ ශ්‍රේණියට ${S.prom.up.length}, අක්‍රිය කළ 11 ශ්‍රේණිය ${S.prom.off.length}.</p><button class="btn red" data-a="unpromote">වැරදුණා, ආපසු ගන්න</button>`:`<p class="small muted" style="margin:4px 0 10px">සක්‍රිය සියලු සිසුන් ඊළඟ ශ්‍රේණියට යවයි. 11 ශ්‍රේණියේ අය අක්‍රිය වේ. පැරණි ලකුණු, පැමිණීම්, ගෙවීම් රැඳේ.</p><button class="btn navy" data-a="promote">${promY()} සඳහා උසස් කරන්න</button>`}</div>
   <div class="card"><h3>සාමාර්ථ සීමා (%)</h3><p class="small muted" style="margin:4px 0 8px">S සීමාවට අඩු ලකුණු W වේ.</p><div class="four" style="grid-template-columns:repeat(4,minmax(0,1fr))">${['A','B','C','S'].map(k=>`<label class="f" style="margin:0">${k}<input type="number" inputmode="numeric" min="1" max="100" data-c="gr" data-k="${k}" value="${S.gr[k]}"></label>`).join('')}</div></div>
-  <div class="card"><h3>Backup / Restore</h3><p class="small muted" style="margin:4px 0 10px">${S.lastBackup?'අවසන් backup: '+S.lastBackup:'තවම backup එකක් ගෙන නැත.'} Backup ගොනුවේ සිසුන්ගේ පෞද්ගලික තොරතුරු ඇති නිසා ආරක්ෂිතව තබා ගන්න.</p><div class="row"><button class="btn gold" data-a="backup">Backup (JSON)</button><button class="btn" data-a="restore">Restore (JSON)</button></div></div>
+  <div class="card"><h3>Backup / Restore</h3><p class="small muted" style="margin:4px 0 10px">${S.lastBackup?'අවසන් backup: '+S.lastBackup:'තවම backup එකක් ගෙන නැත.'} Backup ගොනුවේ සිසුන්ගේ පෞද්ගලික තොරතුරු ඇති නිසා ආරක්ෂිතව තබා ගන්න.</p><button class="btn navy" style="width:100%;margin-bottom:8px" data-a="shareBk">Backup එක Gmail / Drive එකට යවන්න</button><div class="row"><button class="btn gold" data-a="backup">Backup (JSON)</button><button class="btn" data-a="restore">Restore (JSON)</button></div></div>
+  <div class="card"><h3>PIN අගුල</h3><p class="small muted" style="margin:4px 0 10px">${S.pin?'PIN එකක් දමා ඇත. App එක විවෘත කරන විට සහ විනාඩි 10කට වඩා පිටව සිටි විට අසයි.':'වෙන අයට app එක බැලීම වළක්වන්න PIN එකක් දාන්න.'}</p><button class="btn ${S.pin?'red':'navy'}" data-a="pin">${S.pin?'PIN ඉවත් කරන්න':'PIN එකක් දාන්න'}</button></div>
   <div class="card"><h3>CSV (Excel)</h3><p class="small muted" style="margin:4px 0 10px">Import තීරු: name, name_en, institute, grade, phone. මාසික වාර්තාව ${ymName(U.ym)} සඳහායි.</p><div class="row"><button class="btn" data-a="csvS">සිසුන් Export</button><button class="btn" data-a="csvM">මාසික වාර්තාව</button><button class="btn" data-a="csvI">සිසුන් Import</button></div></div>
-  <div class="card"><h3>WhatsApp පණිවිඩ</h3><p class="small muted" style="margin:4px 0 10px">{name} වැනි කොටස් ස්වයංක්‍රීයව පිරේ. හිස් කළොත් මුල් පණිවිඩය යෙදේ.</p>${Object.keys(TPL).map(k=>`<label class="f">${TPLN[k]}<textarea data-c="tpl" data-k="${k}">${esc(S.tpl[k]||TPL[k])}</textarea></label>`).join('')}</div>`,settings);
+  <div class="card"><h3>WhatsApp පණිවිඩ</h3><p class="small muted" style="margin:4px 0 10px">{name} වැනි කොටස් ස්වයංක්‍රීයව පිරේ. හිස් කළොත් මුල් පණිවිඩය යෙදේ.</p>${Object.keys(TPL).map(k=>`<label class="f">${TPLN[k]}<textarea data-c="tpl" data-k="${k}">${esc(S.tpl[k]||TPL[k])}</textarea></label>`).join('')}</div><p class="small muted" style="text-align:center;margin-top:14px">Version 2027.2</p>`,settings);
 }
 
 /* ============ ඊළඟ ශ්‍රේණියට යැවීම ============ */
@@ -674,7 +682,7 @@ async function submitTest(f){
 function msgSheet(){
   const t=M.tests.get(curT);if(!t)return closeSheet();const L=roster([t],t.inst,t.grade).filter(s=>mOf(t,s.id)),val=m=>m.ab?'ab':m.m,done=L.filter(s=>{const m=mOf(t,s.id);return m.sent===val(m)}).length;
   sheet(t.unit+': පණිවිඩ',`<button class="btn" data-a="test" data-k="${esc(t.k)}" style="margin-bottom:12px">${ic('l')}ලකුණු වලට</button><p class="small muted">WhatsApp බොත්තම ඔබා, විවෘත වන chat එකේ Send ඔබන්න. විවෘත කළ ගණන ${done} / ${L.length}.</p>
-  ${L.length?`<ul class="list" style="margin-top:10px">${L.map(s=>{const m=mOf(t,s.id);return`<li class="item"><span class="t"><b>${esc(s.name)}</b><span class="small muted">${m.ab?'නොපැමිණි':`${m.m}/${t.max}, ${mRes(t,s)}`}</span></span>${m.sent===undefined?'':m.sent===val(m)?'<span class="tag g">විවෘත කළා</span>':'<span class="tag r">ලකුණු වෙනස් විය</span>'}${waBtn(s,m.ab?'missed':'result','',t.k,'iconbtn')}</li>`}).join('')}</ul>
+  <div style="height:10px"></div>${qBtn('test')}${L.length?`<ul class="list">${L.map(s=>{const m=mOf(t,s.id);return`<li class="item"><span class="t"><b>${esc(s.name)}</b><span class="small muted">${m.ab?'නොපැමිණි':`${m.m}/${t.max}, ${mRes(t,s)}`}</span></span>${m.sent===undefined?'':m.sent===val(m)?'<span class="tag g">විවෘත කළා</span>':'<span class="tag r">ලකුණු වෙනස් විය</span>'}${waBtn(s,m.ab?'missed':'result','',t.k,'iconbtn')}</li>`}).join('')}</ul>
   <div class="h"><h2>පණිවිඩයේ නියැදිය</h2></div><div class="card" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(markMsg(L[0],mOf(t,L[0].id).ab?'missed':'result',t.k))}</div>`:'<div class="empty">තවම ලකුණු ඇතුළත් කර නැත.</div>'}`,msgSheet);
 }
 function progSheet(){
@@ -708,6 +716,155 @@ function drawMarkRes(){
   else{const s=M.students.get(r.id);$('#scanRes').innerHTML=`<div class="mrow"><span class="t"><b style="font-size:1.2rem">${esc(s.name)}</b><span class="small muted">ලකුණු / ${t.max}. ඉබේම සුරැකේ.</span><span class="good" data-res style="font-weight:700">${mRes(t,s)}</span></span>${mInput(t,s)}${abBtn(t,s)}</div>`;$('#scanRes .mk').focus()}
 }
 const csvMarks=()=>{const ts=yearTests(testsOf(U.inst,U.grade)),L=roster(ts,U.inst,U.grade);return saveFile(csv([['id','name','average_%',...ts.map(t=>`${t.unit} (${t.d}) /${t.max}`)],...L.map(s=>{const a=mean(ts.map(t=>pctOf(t,s.id)).filter(num));return[s.id,s.name,a==null?'':Math.round(a),...ts.map(t=>{const m=mOf(t,s.id);return!m?'':m.ab?'AB':m.m})]})]),`marks-${U.inst}-${U.grade}-${today()}.csv`)};
+
+/* ============ පන්ති පැවැත්වූ දින (අඩුම තරමින් එක් සිසුවෙක් පැමිණි) ============ */
+function heldDays(from,to){
+  const H=new Map();
+  for(const a of M.att.values()){if(a.d<from||a.d>to)continue;const s=M.students.get(a.sid);if(!s)continue;
+    const c=s.inst+'-'+gradeAt(s,a.d);if(S.days[c]!=null&&!sched(c,a.d))continue;
+    let x=H.get(c);if(!x)H.set(c,x=new Set());x.add(a.d)}
+  return H;
+}
+const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d)};
+
+/* ============ අවධානය අවශ්‍ය සිසුන් ============ */
+function attention(){
+  const T=today(),from=daysAgo(90),recent=daysAgo(60),H=heldDays(from,daysAgo(1)),by=new Map(),pm=shiftM(T.slice(0,7),-1),out=[];
+  for(const m of M.marks.values()){const t=M.tests.get(m.tid);if(!t||!num(m.m))continue;let x=by.get(m.sid);if(!x)by.set(m.sid,x=[]);x.push({t,p:m.m/t.max*100})}
+  for(const s of active()){
+    const w=[];let n=0;
+    if(!M.att.has(T+'|'+s.id))for(const d of[...(H.get(cls(s))||[])].sort().reverse()){if(d<s.joined||M.att.has(d+'|'+s.id))break;n++}
+    if(n>=2)w.push(`පන්ති ${n}ක් දිගටම නැත`);
+    const L=(by.get(s.id)||[]).sort((a,b)=>byDate(a.t,b.t)),z=L[L.length-1],y=L[L.length-2];
+    if(z&&z.t.d>=recent){if(y&&Math.round(y.p)-Math.round(z.p)>=15)w.push(`ලකුණු ${Math.round(y.p)-Math.round(z.p)}කින් අඩුයි`);else if(z.p<S.gr.S)w.push(`අවසන් ලකුණු ${pc(z.p)}`)}
+    const i=info(s,pm);if(i.pend)w.push(`පසුගිය මාසයේ හිඟ ${rs(i.pend)}`);
+    if(w.length)out.push({s,w,k:n*10+w.length});
+  }
+  return out.sort((a,b)=>b.w.length-a.w.length||b.k-a.k||byName(a.s,b.s));
+}
+const attnRow=({s,w})=>`<li><button class="item" data-a="student" data-id="${esc(s.id)}">${av(s)}<span class="t"><b>${esc(s.name)}</b><span class="small muted">${INST[s.inst].n}, ${s.grade} ශ්‍රේණිය</span><span class="small bad" style="display:block">${w.join(' · ')}</span></span>${ic('r')}</button></li>`;
+function attnHome(){const L=attention();return L.length?`<div class="h"><h2>අවධානය අවශ්‍ය සිසුන් ${L.length}</h2>${L.length>3?'<button class="btn" data-a="attn">සියල්ල</button>':''}</div><ul class="list">${L.slice(0,3).map(attnRow).join('')}</ul>`:''}
+function attnSheet(){const L=attention();sheet('අවධානය අවශ්‍ය සිසුන්',L.length?`<p class="small muted" style="margin-bottom:10px">පන්ති 2ක් හෝ වැඩියෙන් දිගටම නොපැමිණි, ලකුණු 15කින් හෝ වැඩියෙන් අඩු වූ, S සීමාවට අඩු, හෝ පසුගිය මාසයේ ගාස්තු හිඟ අය.</p><ul class="list">${L.map(attnRow).join('')}</ul>`:'<div class="empty">අවධානය අවශ්‍ය කිසිවෙක් නැත.</div>',attnSheet)}
+
+/* ============ WhatsApp පණිවිඩ පෙළ ============ */
+let Q={L:[],i:0,back:null};
+function qList(kind){
+  const T=today(),sn=sent();let L=[];
+  if(kind==='absent'||kind==='present')L=active().filter(s=>cls(s)===curC&&M.att.has(T+'|'+s.id)===(kind==='present')&&!sn.includes(s.id+kind)).sort(byName).map(s=>({id:s.id,type:kind,arg:''}));
+  if(kind==='due')L=filtered().filter(s=>info(s,U.ym).pend>0&&!sn.includes(s.id+'due'+U.ym)).map(s=>({id:s.id,type:'due',arg:U.ym}));
+  if(kind==='test'){const t=M.tests.get(curT);if(t)L=roster([t],t.inst,t.grade).filter(s=>{const m=mOf(t,s.id);return m&&m.sent!==(m.ab?'ab':m.m)}).map(s=>({id:s.id,type:mOf(t,s.id).ab?'missed':'result',arg:t.k}))}
+  return L.filter(x=>waNum(M.students.get(x.id).phone));
+}
+const qBtn=kind=>{const n=qList(kind).length;return n>1?`<button class="btn wa" style="width:100%;margin:0 0 10px" data-a="qStart" data-q="${kind}">${ic('chat')}${n} දෙනාටම පෙළට යවන්න</button>`:''};
+function queueSheet(){
+  const n=Q.L.length,x=Q.L[Q.i];
+  if(!x)return sheet('පණිවිඩ පෙළ',`<div class="empty"><b>පෙළ අවසන්</b><br>පණිවිඩ ${Q.done}ක් WhatsApp හි විවෘත කළා${n-Q.done?`, ${n-Q.done}ක් මඟ හැරියා`:''}.<br><button class="btn gold" data-a="qBack">හරි</button></div>`,queueSheet);
+  const s=M.students.get(x.id),u=s&&waUrl(s,x.type,x.arg);if(!u){Q.i++;return queueSheet()}
+  const msg=new URL(u).searchParams.get('text');
+  sheet(`පණිවිඩ ${Q.i+1} / ${n}`,`<div class="qp" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${Q.i}"><i style="width:${Q.i/n*100}%"></i></div>
+  <div class="card item">${av(s)}<span class="t"><b>${esc(s.name)}</b><span class="small muted">${s.grade} ශ්‍රේණිය, ${esc(localPhone(s.phone))}</span></span></div>
+  <div class="card" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0">${esc(msg)}</div>
+  <a class="btn wa" style="width:100%;min-height:56px" target="_blank" rel="noopener" href="${esc(u)}" data-a="qSent">${ic('chat')}WhatsApp විවෘත කරන්න</a>
+  <p class="small muted" style="margin:10px 2px">WhatsApp හි Send ඔබා මෙහි ආපසු එන්න. ඊළඟ සිසුවා සූදානම්ව ඇත.</p>
+  <div class="row"><button class="btn" data-a="qPrev" ${Q.i?'':'disabled'}>පෙර</button><button class="btn" data-a="qSkip">මඟ හරින්න</button><button class="btn" data-a="qBack">නවත්වන්න</button></div>`,queueSheet);
+}
+function qStart(d){Q={L:qList(d.q),i:0,done:0,back:d.q==='test'?msgSheet:d.q==='due'?closeSheet:absentSheet};queueSheet()}
+async function qSent(){const q=Q,x=q.L[q.i];if(!x||x.busy)return;x.busy=true;
+  if(x.type==='result'||x.type==='missed')await A.sentM({k:x.arg,id:x.id});else markSent(x.id+x.type+x.arg);
+  if(!x.ok){x.ok=true;q.done++}
+  setTimeout(()=>{x.busy=false;if(Q===q&&q.L[q.i]===x){q.i++;if(reSheet===queueSheet)queueSheet()}},500)}
+
+/* ============ මාසික වාර්තා කාඩ්පත ============ */
+function monthReport(s,ym){
+  const T=today(),g=gradeAt(s,ym+'-28'),i=info(s,ym),pres=i.dates.filter(x=>x.a).map(x=>x.d),H=heldDays(ym+'-01',ym+'-31'),held=new Set(pres);
+  for(const d of monthDays(ym))if(d>=s.joined&&d<T&&H.get(s.inst+'-'+gradeAt(s,d))?.has(d))held.add(d);
+  const ts=hist(s.id).filter(t=>t.d.startsWith(ym)),ps=ts.map(t=>pctOf(t,s.id)),ok=ps.filter(num),avg=mean(ok);let rank=0,of=0;
+  if(ts.length&&ok.length===ts.length){const all=[...M.students.keys()].map(id=>ts.map(t=>pctOf(t,id))).filter(a=>a.every(num)).map(mean);of=all.length;rank=1+all.filter(a=>a>avg+1e-9).length}
+  return{g,i,pres,held:[...held].sort(),ts,ps,avg,rank,of};
+}
+const clip=(x,t,max)=>{if(x.measureText(t).width<=max)return t;const c=[...t];while(c.length&&x.measureText(c.join('')+'…').width>max)c.pop();return c.join('')+'…'};
+async function drawReport(cv,s,ym){
+  const r=monthReport(s,ym),W=1080,P=60,ts=r.ts.slice(-8),L=ts.length,H=1010+(L?L*92+(r.avg==null?0:110):70);
+  let lg=new Image();lg.src=S.logo||'./logo.png';try{await lg.decode()}catch{lg=null}
+  cv.width=W;cv.height=H;const x=cv.getContext('2d'),f=(w,z)=>{x.font=`${w} ${z}px ${FONT}`},tx=(t,X,Y,c,al='left')=>{x.fillStyle=c;x.textAlign=al;x.fillText(t,X,Y)};
+  const N='#0B1B4A',G='#FFC629',K='#0E1738',U2='#525D85',LN='#D3DAEC';
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle=N;x.fillRect(0,0,W,190);x.fillStyle=G;x.fillRect(0,190,W,8);
+  let hx=P;if(lg){const B=126,k=Math.min((B-14)/lg.width,(B-14)/lg.height);x.fillStyle='#fff';rr(x,P,32,B,B,20);x.fill();x.imageSmoothingQuality='high';x.drawImage(lg,P+(B-lg.width*k)/2,32+(B-lg.height*k)/2,lg.width*k,lg.height*k);hx=P+B+30}
+  fit(x,TEACHER,W-hx-P,50,28);tx(TEACHER,hx,92,'#fff');fit(x,'ගණිත පන්තිය, '+instN(s.inst),W-hx-P,32,20,500);tx('ගණිත පන්තිය, '+instN(s.inst),hx,142,G);
+  f(600,32);tx('මාසික වාර්තාව, '+ymName(ym),P,262,U2);
+  let z=fit(x,s.name,W-2*P,56,34);tx(clip(x,s.name,W-2*P),P,336,K);f(500,32);tx(`${r.g} ශ්‍රේණිය, ${s.id}`,P,388,U2);
+  let y=430;const box=(X,w,cap,big,sub,col=K)=>{x.fillStyle='#EEF1F8';rr(x,X,y,w,190,22);x.fill();f(600,28);tx(cap,X+28,y+48,U2);fit(x,big,w-56,60,30);tx(big,X+28,y+120,col);fit(x,sub,w-56,26,18,500);tx(sub,X+28,y+164,U2)};
+  const hw=(W-2*P-24)/2,ab=r.held.length-r.pres.length;
+  box(P,hw,'පැමිණීම',r.held.length?`${r.pres.length} / ${r.held.length}`:'–',!r.held.length?'මෙම මාසයේ පන්ති සටහන් නැත':ab?`පන්ති ${ab}කට පැමිණ නැත`:'සියලු පන්තිවලට පැමිණ ඇත',ab?K:'#0F7044');
+  box(P+hw+24,hw,'ගාස්තු',r.i.pend?rs(r.i.pend):r.i.all?rs(r.i.all):'–',r.i.pend?'ගෙවීමට ඇත':r.i.all?'ගෙවා ඇත':'ගෙවීම් සටහන් නැත',r.i.pend?'#B92318':r.i.all?'#0F7044':K);
+  y+=250;f(700,36);tx('පන්ති දින',P,y,K);y+=24;
+  r.held.slice(0,12).forEach((d,n)=>{const c=78,X=P+n*(c+2.4),on=r.pres.includes(d);x.fillStyle=on?N:'#FDECEA';rr(x,X,y,c-4,c-4,14);x.fill();f(700,30);tx(String(+d.slice(8)),X+(c-4)/2,y+48,on?G:'#B92318','center')});
+  if(!r.held.length){f(500,28);tx('–',P,y+40,U2)}
+  y+=146;f(700,36);tx('ඒකක පරීක්ෂණ',P,y,K);y+=30;
+  if(!L){f(500,28);tx('මෙම මාසයේ පරීක්ෂණ නැත.',P,y+30,U2);y+=70}
+  ts.forEach(t=>{const p=pctOf(t,s.id),m=mOf(t,s.id);f(600,30);tx(clip(x,t.unit,W-2*P-330),P,y+36,K);
+    f(700,32);tx(p==null?'නොපැමිණි':`${m.m}/${t.max}   ${pc(p)} ${letter(p)}`,W-P,y+36,p==null||letter(p)==='W'?'#B92318':K,'right');
+    x.fillStyle=LN;rr(x,P,y+54,W-2*P,14,7);x.fill();if(p>0){x.fillStyle='#1B2F6E';rr(x,P,y+54,Math.max(14,(W-2*P)*p/100),14,7);x.fill()}
+    const a=testAvg(t);if(a!=null){x.fillStyle='#C98A00';x.fillRect(P+(W-2*P)*a/100-3,y+46,6,30)}y+=92});
+  if(L){if(r.avg!=null){f(700,34);y+=36;tx(`මාසයේ සාමාන්‍යය ${pc(r.avg)} ${letter(r.avg)}`,P,y,K);if(r.rank&&r.of>1)tx(`ස්ථානය ${r.rank} / ${r.of}`,W-P,y,K,'right');f(500,24);y+=42;x.fillStyle='#C98A00';x.fillRect(P,y-22,6,26);tx('පන්තියේ සාමාන්‍යය',P+18,y,U2);y+=32}}
+  x.fillStyle=G;x.fillRect(0,H-64,W,64);f(600,28);tx('දරුවාගේ අධ්‍යාපනයට ඔබේ සහයට ස්තූතියි',W/2,H-22,'#071235','center');x.textAlign='left';
+}
+let repBlob=null,repRun=0;
+async function repSheet(){
+  const s=M.students.get(curId);if(!s)return closeSheet();const ym=U.ym,run=++repRun;repBlob=null;
+  sheet(s.name,`<div class="month"><button class="iconbtn" data-a="mon" data-v="-1" aria-label="පෙර මාසය">${ic('l')}</button><strong>${ymName(ym)}</strong><button class="iconbtn" data-a="mon" data-v="1" aria-label="ඊළඟ මාසය">${ic('r')}</button></div>
+  <canvas id="rep" role="img" aria-label="${esc(s.name)} මාසික වාර්තාව" style="width:100%;display:block;border:1px solid var(--line);border-radius:14px"></canvas>
+  <button class="btn wa" style="width:100%;margin-top:12px;min-height:54px" data-a="repShare">${ic('chat')}පින්තූරය යවන්න</button>
+  <p class="small muted" style="margin:10px 2px">WhatsApp තෝරා දෙමාපියාගේ chat එක තෝරන්න.${s.phone?' අංකය: '+esc(localPhone(s.phone)||s.phone):''}</p>`,repSheet);
+  const c=document.createElement('canvas');await drawReport(c,s,ym);const b=await toBlob(c);if(run!==repRun||reSheet!==repSheet)return;
+  const v=$('#rep');v.width=c.width;v.height=c.height;v.getContext('2d').drawImage(c,0,0);repBlob=b;
+}
+/* true: යැව්වා, false: අවලංගු කළා, null: share කළ නොහැකි නිසා බාගත කළා */
+async function shareFile(blob,name){
+  const f=new File([blob],name,{type:blob.type});
+  if(navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return true}catch(e){if(e.name==='AbortError')return false}
+  await saveFile(blob,name);return null;
+}
+async function repShare(){if(!repBlob)return toast('වාර්තාව සකස් වෙමින්. මොහොතකින් ඔබන්න.');
+  if(await shareFile(repBlob,`report-${curId}-${U.ym}.png`)===null)toast('පින්තූරය Downloads වලට සුරැකුණි. WhatsApp එකෙන් attach කරන්න.')}
+
+/* ============ Gmail / Drive වෙත Backup ============ */
+/* Chrome හි share සඳහා .json අවසර නැති නිසා .txt ලෙස යවයි. Restore දෙවර්ගයම කියවයි. */
+function backupText(){const o={app:'maths-class',v:1,at:new Date().toISOString(),settings:{...S,pin:null}};for(const k in M)o[k]=[...M[k].values()];return JSON.stringify(o)}
+async function shareBk(){const r=await shareFile(new Blob([backupText()],{type:'text/plain'}),`maths-class-backup-${today()}.txt`);if(r===false)return;
+  await saveS({lastBackup:today()});toast(r?'Backup එක යැව්වා':'Backup ගොනුව Downloads වලට සුරැකුණි. එය ඔබේම email එකට යවන්න.');refresh()}
+
+/* ============ PIN අගුල (තිරය වසයි; දත්ත encrypt නොකරයි) ============ */
+let locked=false,hidAt=0,tries=0,waitTill=0;
+async function pinHash(pin,salt){const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(pin),'PBKDF2',false,['deriveBits']),b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode(salt),iterations:100000},k,256);return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const pinOk=async p=>await pinHash(p,S.pin.salt)===S.pin.hash;
+function pinSheet(){
+  if(!crypto.subtle)return toast('PIN සඳහා HTTPS ලින්ක් එකෙන් app එක විවෘත කරන්න.',true);
+  if(!S.pin&&!S.lastBackup)return toast('පළමුව Backup එකක් ගන්න. PIN අමතක වුවහොත් අගුල හැරීමට එය අවශ්‍යයි.',true);
+  const i=(n,l)=>`<label class="f">${l}<input name="${n}" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label>`;
+  sheet(S.pin?'PIN ඉවත් කරන්න':'PIN එකක් දාන්න',`<form id="fp" novalidate>${S.pin?i('old','දැනට ඇති PIN'):i('a','අලුත් PIN (ඉලක්කම් 4 සිට 6)')+i('b','PIN නැවත')+'<p class="small muted">PIN අමතක වුවහොත් අගුල හැරීමට ඔබේ backup ගොනුවක් අවශ්‍යයි. එය email එකේ තබා ගන්න.</p>'}<p class="err" id="fe" role="alert"></p><button class="btn gold" style="width:100%" type="submit">${S.pin?'ඉවත් කරන්න':'සුරකින්න'}</button></form>`);
+  $('#fp input').focus();
+}
+async function submitPin(f){
+  const e=m=>{$('#fe').textContent=m},g=n=>f.elements[n].value;
+  if(S.pin){if(!await pinOk(g('old')))return e('PIN වැරදියි.');if(await saveS({pin:null})){settings();toast('PIN ඉවත් කළා')}return}
+  if(!/^\d{4,6}$/.test(g('a')))return e('ඉලක්කම් 4 සිට 6 දක්වා දෙන්න.');if(g('a')!==g('b'))return e('PIN දෙක සමාන නැත.');
+  const salt=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
+  if(await saveS({pin:{salt,hash:await pinHash(g('a'),salt)}})){settings();toast('PIN එක සුරැකුණි')}
+}
+function lock(){if(!S.pin||locked)return;locked=true;if($('#scan').open)$('#scan').close();const d=$('#lock');d.querySelector('form').reset();$('#le').textContent='';d.showModal();$('#lp').focus()}
+function unlock(){locked=false;tries=0;$('#lock').close();render()}
+async function submitLock(){
+  const e=m=>{$('#le').textContent=m},n=Date.now();if(n<waitTill)return e(`තත්පර ${Math.ceil((waitTill-n)/1000)}කින් නැවත උත්සාහ කරන්න.`);
+  if(await pinOk($('#lp').value))return unlock();$('#lp').value='';if(++tries%5===0){waitTill=n+30000;return e('වැරදි උත්සාහ 5ක්. තත්පර 30ක් රැඳී සිටින්න.')}e('PIN වැරදියි.')}
+async function forgotPin(file){
+  let p;try{p=clean(JSON.parse(await file.text()))}catch{return $('#le').textContent='මෙය මෙම app එකේ backup ගොනුවක් නොවේ.'}
+  if(!p.students.some(s=>{const h=M.students.get(s.id);return h&&h.created===s.created&&h.name===s.name}))return $('#le').textContent='මෙම backup එක මෙම දුරකථනයේ දත්ත සමඟ නොගැළපේ.';
+  if(await saveS({pin:null})){unlock();toast('PIN ඉවත් කළා. අලුත් එකක් සැකසුම් තුළින් දාන්න.')}
+}
+$('#lock').addEventListener('cancel',e=>e.preventDefault());
+$('#lock').addEventListener('close',()=>{if(locked)$('#lock').showModal()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(hidAt&&Date.now()-hidAt>600000)lock()});
 
 /* ============ QR Scanner ============ */
 let actx;
@@ -854,7 +1011,7 @@ async function saveFile(blob,name){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return true;
 }
 async function backup(){
-  const o={app:'maths-class',v:1,at:new Date().toISOString(),settings:S};for(const k in M)o[k]=[...M[k].values()];
+  const o={app:'maths-class',v:1,at:new Date().toISOString(),settings:{...S,pin:null}};for(const k in M)o[k]=[...M[k].values()];
   if(await saveFile(new Blob([JSON.stringify(o)],{type:'application/json'}),`maths-class-backup-${today()}.json`)){await saveS({lastBackup:today()});toast('Backup ගොනුව සකස් කළා');refresh()}
 }
 const DR=/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/,MR=/^\d{4}-(0[1-9]|1[0-2])$/;
@@ -943,7 +1100,9 @@ const A={
   student:d=>{curId=d.id;studentSheet()}, edit:d=>editSheet(d.id),
   absent:d=>{curC=d.c;absentSheet()}, class:d=>{curC=d.c;classSheet()},
   nophone:()=>toast('මෙම සිසුවාට WhatsApp අංකයක් එකතු කර නැත',true),
-  sent:d=>{markSent(d.id+d.t);if(reSheet===absentSheet)setTimeout(absentSheet,400)},
+  attn:attnSheet, qStart, qSent, qSkip:()=>{Q.i++;queueSheet()}, qPrev:()=>{Q.i=Math.max(0,Q.i-1);queueSheet()}, qBack:()=>{const b=Q.back;b();if(b===closeSheet)render()},
+  rep:d=>{curId=d.id;return repSheet()}, repShare, shareBk, pin:pinSheet, forgot:()=>$('#fileUnlock').click(),
+  sent:d=>{markSent(d.id+d.t+(d.k||''));if(reSheet===absentSheet)setTimeout(absentSheet,400)},
   nophoto:()=>{photo='';$('#phv').hidden=true;$('#ph').value=''},
   fee:async d=>{await toggleFee(d.id,d.d);after()}, tute:async d=>{await toggleTute(d.id,d.m);after()},
   mark:async d=>{const s=M.students.get(d.id),k=today()+'|'+s.id;if(M.att.has(k)){if(!confirm(`${s.name} අද පැමිණීම ඉවත් කරන්නද?`))return;await save([['att','del',k]])}else if(await mark(s))toast(`${s.name}: Present`);after()},
@@ -962,7 +1121,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   Promise.resolve(A[b.dataset.a](b.dataset,b)).catch(x=>{console.error(x);toast('දෝෂයක් ඇති විය. නැවත උත්සාහ කරන්න.',true)});
 });
-document.addEventListener('submit',e=>{e.preventDefault();const b=e.submitter;if(e.target.dataset.busy)return;e.target.dataset.busy=1;(e.target.id==='ft'?submitTest(e.target):submitStudent(e.target,b?.value==='2')).finally(()=>delete e.target.dataset.busy)});
+document.addEventListener('submit',e=>{e.preventDefault();const b=e.submitter;if(e.target.dataset.busy)return;e.target.dataset.busy=1;(e.target.id==='ft'?submitTest(e.target):e.target.id==='fp'?submitPin(e.target):e.target.id==='fl'?submitLock():submitStudent(e.target,b?.value==='2')).finally(()=>delete e.target.dataset.busy)});
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches?.('.mk'))return;e.preventDefault();const L=[...e.target.closest('dialog').querySelectorAll('.mk')],n=L[L.indexOf(e.target)+1];if(n){n.focus();n.select()}else e.target.blur()});
 document.addEventListener('input',e=>{if(e.target.matches('.mk'))return onMark(e.target);if(e.target.id==='q'){U.q=e.target.value;$('#slist').innerHTML=sList()}});
 document.addEventListener('change',async e=>{
@@ -970,6 +1129,7 @@ document.addEventListener('change',async e=>{
   if(t.matches('.mk'))return onMark(t,true);
   if(d.c==='gr'){const gr={...S.gr,[d.k]:+t.value};if(!(gr.A<=100&&gr.A>gr.B&&gr.B>gr.C&&gr.C>gr.S&&gr.S>0)){t.value=S.gr[d.k];return toast('සීමා A, B, C, S පිළිවෙළට අඩු විය යුතුයි',true)}await saveS({gr});render();toast('සුරැකුණි');return}
   if(t.id==='ph'&&t.files[0]){try{photo=await readPhoto(t.files[0]);$('#phv').hidden=false;$('#phv img').src=photo}catch{toast('ඡායාරූපය කියවිය නොහැක',true)}return}
+  if(t.id==='fileUnlock'){const f=t.files[0];t.value='';if(f)await forgotPin(f);return}
   if(t.id==='fileJson'||t.id==='fileCsv'){const f=t.files[0];t.value='';if(f)await(t.id==='fileJson'?pickJson(f):importCsv(f));return}
   if(t.id==='fileLogo'){const f=t.files[0];t.value='';if(f){let l;try{l=await readLogo(f)}catch{return toast('Logo රූපය කියවිය නොහැක. PNG හෝ JPG එකක් තෝරන්න.',true)}if(await save([['meta','put',{...S,logo:l}]])){refresh();toast('Logo එක කාඩ්පත්වලට එකතු කළා')}}return}
   if(d.c==='card'){const v=t.value.trim();if(await save([['meta','put',{...S,[d.k]:v===CARD[d.k]?'':v}]])){if(CARD[d.k]&&!v)t.value=CARD[d.k];render();toast('කාඩ්පත යාවත්කාලීන කළා')}}
@@ -989,7 +1149,7 @@ document.addEventListener('change',async e=>{
     for(const k in M)for(const r of await readAll(k))M[k].set(r.id||r.k,r);
     const m=(await readAll('meta')).find(x=>x.k==='settings');if(m)S={...S,...m};
     navigator.storage?.persist?.().catch(()=>{});
-    render();
+    if(S.pin)lock();else render();
   }catch(e){console.error(e);$('#view').innerHTML='<div class="empty"><b>දත්ත ගබඩාව විවෘත කළ නොහැක</b><br>Private / Incognito තිරයකින් නම් සාමාන්‍ය browser එකකින් විවෘත කරන්න.</div>'}
   if('serviceWorker'in navigator&&/^http/.test(location.protocol))navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('SW',e));
 })();
