@@ -331,8 +331,7 @@ function info(s,ym){
     o.dates.push({d,a,f,due});
   }
   o.t=M.tutes.get(ym+'|'+s.id);
-  o.tDue=!o.t&&ym<=T.slice(0,7)&&s.joined.slice(0,7)<=ym;
-  o.pend=o.due+(o.tDue?S.tute:0);
+  o.pend=o.due; // Tute ගාස්තුව හිඟ මුදලට එකතු නොවේ: ගත් සිසුන්ගේ ගෙවීම පමණක් සටහන් වේ
   o.all=o.got+(o.t?o.t.amt:0);
   return o;
 }
@@ -342,11 +341,11 @@ const U={v:'home',inst:'',grade:0,ym:today().slice(0,7),q:'',due:false,sel:new S
 const inF=s=>(!U.inst||s.inst===U.inst)&&(!U.grade||s.grade===U.grade);
 const filtered=()=>active().filter(inF).sort(byName);
 function totals(ym,filt){
-  const r={daily:0,tute:0,pd:0,pt:0};
+  const r={daily:0,tute:0,pd:0};
   const ok=id=>{const s=M.students.get(id);return s&&filt(s)};
   for(const f of M.fees.values())if(f.k.startsWith(ym)&&ok(f.sid))r.daily+=f.amt;
   for(const f of M.tutes.values())if(f.k.startsWith(ym)&&ok(f.sid))r.tute+=f.amt;
-  for(const s of active())if(filt(s)){const i=info(s,ym);r.pd+=i.due;r.pt+=i.tDue?S.tute:0}
+  for(const s of active())if(filt(s))r.pd+=info(s,ym).due;
   return r;
 }
 
@@ -358,7 +357,7 @@ function waUrl(s,type,ym){
   if(type==='due'){
     const L=i.dates.filter(x=>x.due).map(x=>+x.d.slice(8));
     if(L.length)det+=`• දිනක ගාස්තු: ${L.join(', ')} දින (${L.length} × ${rs(S.fee)})\n`;
-    if(i.tDue)det+=`• Tute ගාස්තුව: ${rs(S.tute)}\n`;amt=i.pend;
+    amt=i.pend;
   }else if(type==='paid'){
     const L=i.dates.filter(x=>x.f).map(x=>+x.d.slice(8));
     if(L.length)det+=`• දිනක ගාස්තු: ${L.join(', ')} දින (${rs(i.got)})\n`;
@@ -407,7 +406,7 @@ V.home=()=>{
   <div class="h"><h2>සිසුන් ${st.length}</h2></div><ul class="list">${Object.keys(INST).map(i=>{const L=st.filter(s=>s.inst===i);return`<li class="item"><span class="t"><b>${instN(i)}</b><span class="small muted">${GRADES.map(g=>[g,L.filter(s=>s.grade===g).length]).filter(x=>x[1]).map(x=>`${x[0]} ශ්‍රේණිය: ${x[1]}`).join(', ')||'සිසුන් නැත'}</span></span><span class="tag">${L.length}</span></li>`}).join('')}</ul>`;
   return h;
 };
-const moneyCards=t=>`<div class="stats"><div class="stat"><span class="small muted">ලැබුණු මුළු මුදල</span><b class="good">${rs(t.daily+t.tute)}</b><span class="small muted">දිනක ${rs(t.daily)}<br>Tute ${rs(t.tute)}</span></div><div class="stat"><span class="small muted">ලැබීමට ඇති</span><b class="bad">${rs(t.pd+t.pt)}</b><span class="small muted">දිනක ${rs(t.pd)}<br>Tute ${rs(t.pt)}</span></div></div>`;
+const moneyCards=t=>`<div class="stats"><div class="stat"><span class="small muted">ලැබුණු මුළු මුදල</span><b class="good">${rs(t.daily+t.tute)}</b><span class="small muted">දිනක ${rs(t.daily)}<br>Tute ${rs(t.tute)}</span></div><div class="stat"><span class="small muted">ලැබීමට ඇති</span><b class="bad">${rs(t.pd)}</b><span class="small muted">දිනක ගාස්තු</span></div></div>`;
 
 V.students=()=>`<div class="h"><h2>සිසුන්</h2><button class="btn gold" data-a="edit">${ic('plus')}එකතු කරන්න</button></div>${filters()}
   <input class="search" id="q" type="search" placeholder="නම, අංකය හෝ දුරකථනය සොයන්න" aria-label="සොයන්න" value="${esc(U.q)}"><div style="height:12px"></div><div id="slist">${sList()}</div>`;
@@ -434,7 +433,7 @@ V.fees=()=>{
 };
 function dayGrid(s,i,ym){
   return`<div class="days">${i.dates.map(x=>`<button class="day ${x.f?'paid':x.due?'due':''}" data-a="fee" data-id="${esc(s.id)}" data-d="${x.d}" aria-pressed="${!!x.f}" aria-label="${dName(x.d)}: ${x.f?'ගෙවා ඇත':'ගෙවා නැත'}${x.a?', පැමිණියා':''}">${+x.d.slice(8)}<small>${x.f?'✓ '+x.f.amt:x.a||x.due?S.fee:x.d<=today()?'නැත':'–'}</small></button>`).join('')}
-  <button class="day ${i.t?'paid':i.tDue?'due':''}" data-a="tute" data-id="${esc(s.id)}" data-m="${ym}" aria-pressed="${!!i.t}" aria-label="Tute: ${i.t?'ගෙවා ඇත':'ගෙවා නැත'}">Tute<small>${i.t?'✓ '+i.t.amt:S.tute}</small></button></div>`;
+  <button class="day ${i.t?'paid':''}" data-a="tute" data-id="${esc(s.id)}" data-m="${ym}" aria-pressed="${!!i.t}" aria-label="Tute: ${i.t?'ගෙවා ඇත':'ගෙන නැත'}">Tute<small>${i.t?'✓ '+i.t.amt:S.tute}</small></button></div>`;
 }
 
 let io;
@@ -550,7 +549,7 @@ function settings(){
   <div class="card"><h3>Backup / Restore</h3><p class="small muted" style="margin:4px 0 10px">${S.lastBackup?'අවසන් backup: '+S.lastBackup:'තවම backup එකක් ගෙන නැත.'} Backup ගොනුවේ සිසුන්ගේ පෞද්ගලික තොරතුරු ඇති නිසා ආරක්ෂිතව තබා ගන්න.</p><button class="btn navy" style="width:100%;margin-bottom:8px" data-a="shareBk">Backup එක Gmail / Drive එකට යවන්න</button><div class="row"><button class="btn gold" data-a="backup">Backup (JSON)</button><button class="btn" data-a="restore">Restore (JSON)</button></div></div>
   <div class="card"><h3>PIN අගුල</h3><p class="small muted" style="margin:4px 0 10px">${S.pin?'PIN එකක් දමා ඇත. App එක විවෘත කරන විට සහ විනාඩි 10කට වඩා පිටව සිටි විට අසයි.':'වෙන අයට app එක බැලීම වළක්වන්න PIN එකක් දාන්න.'}</p><button class="btn ${S.pin?'red':'navy'}" data-a="pin">${S.pin?'PIN ඉවත් කරන්න':'PIN එකක් දාන්න'}</button></div>
   <div class="card"><h3>CSV (Excel)</h3><p class="small muted" style="margin:4px 0 10px">Import තීරු: name, name_en, institute, grade, phone. මාසික වාර්තාව ${ymName(U.ym)} සඳහායි.</p><div class="row"><button class="btn" data-a="csvS">සිසුන් Export</button><button class="btn" data-a="csvM">මාසික වාර්තාව</button><button class="btn" data-a="csvI">සිසුන් Import</button></div></div>
-  <div class="card"><h3>WhatsApp පණිවිඩ</h3><p class="small muted" style="margin:4px 0 10px">{name} වැනි කොටස් ස්වයංක්‍රීයව පිරේ. හිස් කළොත් මුල් පණිවිඩය යෙදේ.</p>${Object.keys(TPL).map(k=>`<label class="f">${TPLN[k]}<textarea data-c="tpl" data-k="${k}">${esc(S.tpl[k]||TPL[k])}</textarea></label>`).join('')}</div><p class="small muted" style="text-align:center;margin-top:14px">Version 2027.2</p>`,settings);
+  <div class="card"><h3>WhatsApp පණිවිඩ</h3><p class="small muted" style="margin:4px 0 10px">{name} වැනි කොටස් ස්වයංක්‍රීයව පිරේ. හිස් කළොත් මුල් පණිවිඩය යෙදේ.</p>${Object.keys(TPL).map(k=>`<label class="f">${TPLN[k]}<textarea data-c="tpl" data-k="${k}">${esc(S.tpl[k]||TPL[k])}</textarea></label>`).join('')}</div><p class="small muted" style="text-align:center;margin-top:14px">Version 2027.3</p>`,settings);
 }
 
 /* ============ ඊළඟ ශ්‍රේණියට යැවීම ============ */
