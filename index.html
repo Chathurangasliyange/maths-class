@@ -223,7 +223,7 @@ dialog::backdrop{background:rgba(7,18,53,.62)}
 <dialog id="lock" aria-label="PIN අගුල"><form id="fl" novalidate><img src="./icon-192.png" alt=""><h2>PIN එක ඇතුළත් කරන්න</h2><input id="lp" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="PIN"><p class="err" id="le" role="alert"></p><button class="btn gold" type="submit">අගුල හරින්න</button><button class="fg" type="button" data-a="forgot">PIN අමතකද? Backup ගොනුවකින් හරින්න</button><input type="file" id="fileUnlock" accept=".json,.txt,application/json,text/plain" hidden></form></dialog>
 <input type="file" id="fileJson" accept=".json,.txt,application/json,text/plain" hidden>
 <input type="file" id="fileLogo" accept="image/png,image/jpeg,image/webp" hidden>
-<input type="file" id="fileCsv" accept=".csv,text/csv" hidden>
+<input type="file" id="fileCsv" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <div id="print"></div>
 
 <script src="./qrcode.js"></script>
@@ -548,8 +548,8 @@ function settings(){
   <div class="card"><h3>සාමාර්ථ සීමා (%)</h3><p class="small muted" style="margin:4px 0 8px">S සීමාවට අඩු ලකුණු W වේ.</p><div class="four" style="grid-template-columns:repeat(4,minmax(0,1fr))">${['A','B','C','S'].map(k=>`<label class="f" style="margin:0">${k}<input type="number" inputmode="numeric" min="1" max="100" data-c="gr" data-k="${k}" value="${S.gr[k]}"></label>`).join('')}</div></div>
   <div class="card"><h3>Backup / Restore</h3><p class="small muted" style="margin:4px 0 10px">${S.lastBackup?'අවසන් backup: '+S.lastBackup:'තවම backup එකක් ගෙන නැත.'} Backup ගොනුවේ සිසුන්ගේ පෞද්ගලික තොරතුරු ඇති නිසා ආරක්ෂිතව තබා ගන්න.</p><button class="btn navy" style="width:100%;margin-bottom:8px" data-a="shareBk">Backup එක Gmail / Drive එකට යවන්න</button><div class="row"><button class="btn gold" data-a="backup">Backup (JSON)</button><button class="btn" data-a="restore">Restore (JSON)</button></div></div>
   <div class="card"><h3>PIN අගුල</h3><p class="small muted" style="margin:4px 0 10px">${S.pin?'PIN එකක් දමා ඇත. App එක විවෘත කරන විට සහ විනාඩි 10කට වඩා පිටව සිටි විට අසයි.':'වෙන අයට app එක බැලීම වළක්වන්න PIN එකක් දාන්න.'}</p><button class="btn ${S.pin?'red':'navy'}" data-a="pin">${S.pin?'PIN ඉවත් කරන්න':'PIN එකක් දාන්න'}</button></div>
-  <div class="card"><h3>CSV (Excel)</h3><p class="small muted" style="margin:4px 0 10px">Import තීරු: name, name_en, institute, grade, phone. මාසික වාර්තාව ${ymName(U.ym)} සඳහායි.</p><div class="row"><button class="btn" data-a="csvS">සිසුන් Export</button><button class="btn" data-a="csvM">මාසික වාර්තාව</button><button class="btn" data-a="csvI">සිසුන් Import</button></div></div>
-  <div class="card"><h3>WhatsApp පණිවිඩ</h3><p class="small muted" style="margin:4px 0 10px">{name} වැනි කොටස් ස්වයංක්‍රීයව පිරේ. හිස් කළොත් මුල් පණිවිඩය යෙදේ.</p>${Object.keys(TPL).map(k=>`<label class="f">${TPLN[k]}<textarea data-c="tpl" data-k="${k}">${esc(S.tpl[k]||TPL[k])}</textarea></label>`).join('')}</div><p class="small muted" style="text-align:center;margin-top:14px">Version 2027.3</p>`,settings);
+  <div class="card"><h3>Excel / CSV</h3><p class="small muted" style="margin:4px 0 10px">Import (.xlsx හෝ .csv) තීරු: name, name_en, institute, grade, phone. මාසික වාර්තාව ${ymName(U.ym)} සඳහායි.</p><div class="row"><button class="btn" data-a="csvS">සිසුන් Export</button><button class="btn" data-a="csvM">මාසික වාර්තාව</button><button class="btn" data-a="csvI">සිසුන් Import</button></div></div>
+  <div class="card"><h3>WhatsApp පණිවිඩ</h3><p class="small muted" style="margin:4px 0 10px">{name} වැනි කොටස් ස්වයංක්‍රීයව පිරේ. හිස් කළොත් මුල් පණිවිඩය යෙදේ.</p>${Object.keys(TPL).map(k=>`<label class="f">${TPLN[k]}<textarea data-c="tpl" data-k="${k}">${esc(S.tpl[k]||TPL[k])}</textarea></label>`).join('')}</div><p class="small muted" style="text-align:center;margin-top:14px">Version 2027.4</p>`,settings);
 }
 
 /* ============ ඊළඟ ශ්‍රේණියට යැවීම ============ */
@@ -1064,10 +1064,29 @@ function parseCSV(t){
     else if(h==='"')q=true;else if(h===D){r.push(c);c=''}else if(h==='\n'){r.push(c);R.push(r);r=[];c=''}else if(h!=='\r')c+=h}
   if(c||r.length){r.push(c);R.push(r)}return R.filter(r=>r.some(x=>x.trim()));
 }
+// .xlsx ගොනුවේ පළමු sheet එක පේළි ලෙස කියවයි (Excel 2013 CSV වල සිංහල අකුරු නැති වන නිසා)
+async function xlsxRows(buf){
+  const v=new DataView(buf),u2=p=>v.getUint16(p,true),u4=p=>v.getUint32(p,true),F={};
+  let e=buf.byteLength-22;while(e>=0&&u4(e)!==0x06054b50)e--;if(e<0)throw Error('zip');
+  for(let n=u2(e+10),p=u4(e+16);n--;p+=46+u2(p+28)+u2(p+30)+u2(p+32))F[new TextDecoder().decode(new Uint8Array(buf,p+46,u2(p+28)))]={m:u2(p+10),n:u4(p+20),o:u4(p+42)};
+  const xml=async k=>{const f=F[k];if(!f)return null;const b=new Blob([new Uint8Array(buf,f.o+30+u2(f.o+26)+u2(f.o+28),f.n)]);
+    return new DOMParser().parseFromString(await(f.m?new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))):b).text(),'text/xml')};
+  const all=(x,t)=>x?[...x.getElementsByTagNameNS('*',t)]:[],txt=x=>all(x,'t').filter(t=>t.parentNode.localName!=='rPh').map(t=>t.textContent).join('');
+  const id=[...all(await xml('xl/workbook.xml'),'sheet')[0].attributes].find(a=>a.localName==='id'&&a.prefix).value;
+  const to=all(await xml('xl/_rels/workbook.xml.rels'),'Relationship').find(r=>r.getAttribute('Id')===id).getAttribute('Target');
+  const sh=await xml(to[0]==='/'?to.slice(1):'xl/'+to),ss=all(await xml('xl/sharedStrings.xml'),'si').map(txt);
+  return all(sh,'row').map(r=>{const o=[];for(const c of all(r,'c')){
+    const i=[...(c.getAttribute('r')||'').replace(/\d/g,'')].reduce((a,h)=>a*26+h.charCodeAt(0)-64,0)-1,t=c.getAttribute('t'),x=all(c,'v')[0]?.textContent??'';
+    o[i<0?o.length:i]=t==='s'?ss[+x]||'':t==='inlineStr'?txt(c):x}
+    return Array.from(o,x=>x??'')}).filter(r=>r.some(x=>x.trim()));
+}
 async function importCsv(file){
-  const R=parseCSV(await file.text()),H=(R.shift()||[]).map(h=>h.trim().toLowerCase());
+  let R;const buf=await file.arrayBuffer(),z=new Uint8Array(buf,0,Math.min(2,buf.byteLength));
+  if(z[0]===0x50&&z[1]===0x4b){try{R=await xlsxRows(buf)}catch(e){console.warn('XLSX',e);return toast('Excel ගොනුව කියවිය නොහැක. .xlsx ලෙස save කර නැවත උත්සාහ කරන්න.',true)}}
+  else R=parseCSV(new TextDecoder().decode(buf));
+  const H=(R.shift()||[]).map(h=>h.trim().toLowerCase());
   const col=(...n)=>H.findIndex(h=>n.some(x=>h===x||h.includes(x))),ce=col('name_en','english'),cn=H.findIndex((h,i)=>i!==ce&&(h.includes('name')||h.includes('නම'))),ci=col('institute','ආයතනය'),cg=col('grade','ශ්‍රේණිය'),cp=col('phone','whatsapp','දුරකථන'),cj=col('joined');
-  if(cn<0||ci<0||cg<0)return toast('CSV ගොනුවේ name, institute, grade තීරු තිබිය යුතුයි.',true);
+  if(cn<0||ci<0||cg<0)return toast('ගොනුවේ name, institute, grade තීරු තිබිය යුතුයි.',true);
   let seq=S.seq,bad=0,dup=0,nop=0;const ops=[],key=s=>[s.name.toLowerCase(),s.inst,s.grade,s.phone].join('|'),have=new Set([...M.students.values()].map(key));
   for(const r of R){
     const g=i=>i<0?'':(r[i]||'').trim().replace(/^'/,''),it=g(ci).toLowerCase(),inst=/සුජය|දෑරංගල|suj/.test(it)?'suj':/ඉගැන්රා|අකුරැස්ස|ing|iga|akur/.test(it)?'ing':'',grade=parseInt(g(cg).replace(/\D/g,''),10),name=g(cn).replace(/\s+/g,' ').slice(0,80),phone=waNum(g(cp));
@@ -1076,7 +1095,7 @@ async function importCsv(file){
     seq++;ops.push(['students','put',{id:'M'+String(seq).padStart(4,'0'),...s,nameEn:g(ce).replace(/\s+/g,' ').slice(0,80),joined:DR.test(g(cj))?g(cj):today(),active:true,photo:'',created:Date.now()}]);
   }
   if(ops.length&&!await save([...ops,['meta','put',{...S,seq}]]))return;
-  render();sheet('CSV Import',`<div class="card"><p>එකතු කළ සිසුන්: <b>${ops.length}</b><br>දැනටමත් සිටි අය: <b>${dup}</b><br>වැරදි පේළි: <b>${bad}</b><br>දුරකථන අංකයක් නැති / වැරදි: <b>${nop}</b></p></div><button class="btn gold" style="width:100%;margin-top:12px" data-a="close">හරි</button>`);
+  render();sheet('සිසුන් Import',`<div class="card"><p>එකතු කළ සිසුන්: <b>${ops.length}</b><br>දැනටමත් සිටි අය: <b>${dup}</b><br>වැරදි පේළි: <b>${bad}</b><br>දුරකථන අංකයක් නැති / වැරදි: <b>${nop}</b></p></div><button class="btn gold" style="width:100%;margin-top:12px" data-a="close">හරි</button>`);
 }
 
 /* ============ Install ============ */
